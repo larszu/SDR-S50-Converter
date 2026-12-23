@@ -140,7 +140,7 @@ jobs:
           mkdir -p vendor
           curl -fsSL --retry 3 --retry-delay 5 -o ffmpeg.zip \
             "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/${WIN_FFMPEG_ZIP}"
-          unzip -q ffmpeg.zip -d ffmpeg-extract
+          python -m zipfile -e ffmpeg.zip ffmpeg-extract
           # The zip nests everything under a versioned folder; find the exes.
           find ffmpeg-extract -name 'ffmpeg.exe'  -exec cp {} vendor/ \;
           find ffmpeg-extract -name 'ffprobe.exe' -exec cp {} vendor/ \;
