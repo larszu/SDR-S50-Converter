@@ -69,31 +69,38 @@ jobs:
             --add-binary "vendor/ffprobe:." \
             mod_convert_gui.py
 
-      - name: Sign bundle and verify ffmpeg is inside
+      # Signing: packaging/mac-signieren.sh. Without the secrets the app is signed ad hoc and
+      # the run stays green. Signing, packing and notarizing share one keychain, so one step.
+      - name: Sign, package .dmg, notarize
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
-          # Ad-hoc sign the finished bundle so Gatekeeper lets it launch at all.
-          codesign --force --deep --sign - "dist/$APP_NAME.app"
-          found=$(find "dist/$APP_NAME.app" -name ffmpeg -type f | head -1)
+          APP="dist/$APP_NAME.app"; DMG="dist/$APP_NAME.dmg"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            for key in CFBundleShortVersionString CFBundleVersion; do
+              plutil -replace "$key" -string "${GITHUB_REF#refs/tags/v}" "$APP/Contents/Info.plist"
+            done
+          fi
+          . packaging/mac-signieren.sh
+          lz_signiere "$APP" packaging/entitlements.mac.plist
+          found=$(find "$APP" -name ffmpeg -type f | head -1)
           test -n "$found" || { echo "ffmpeg missing from bundle"; exit 1; }
           echo "bundled at: $found"
-          "$found" -hide_banner -version | head -1
-
-      - name: Package .dmg
-        run: |
-          set -euo pipefail
+          "$found" -hide_banner -version > ffmpeg-version.txt && sed -n 1p ffmpeg-version.txt
           # Staging folder with the app plus an /Applications symlink so users
           # can drag-to-install, then compress into a UDZO .dmg.
           mkdir -p dmg-staging
-          cp -R "dist/$APP_NAME.app" dmg-staging/
+          ditto "$APP" "dmg-staging/$APP_NAME.app"
           ln -s /Applications dmg-staging/Applications
           cp THIRD-PARTY.md dmg-staging/ 2>/dev/null || true
-          hdiutil create \
-            -volname "$APP_NAME" \
-            -srcfolder dmg-staging \
-            -ov -format UDZO \
-            "dist/$APP_NAME.dmg"
-          ls -lh "dist/$APP_NAME.dmg"
+          hdiutil create -volname "$APP_NAME" -srcfolder dmg-staging -ov -format UDZO "$DMG"
+          lz_notarisiere "$DMG"
+          ls -lh "$DMG"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

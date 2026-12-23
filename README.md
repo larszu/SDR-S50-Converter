@@ -88,8 +88,7 @@ Each GitHub **Release** ships prebuilt binaries, produced by the
 [`Build release binaries`](.github/workflows/release.yml) workflow:
 
 - **macOS** — `SDR-S50-Converter.dmg` (Apple Silicon). Open it and drag the app
-  to Applications. It's unsigned, so the first launch needs
-  **right-click → Open** to get past Gatekeeper.
+  to Applications. It is signed with a Developer ID and notarized by Apple.
 - **Windows** — `SDR-S50-Converter.exe` (single file, no install).
 
 **These are fully self-contained** — Python, Tk *and* ffmpeg/ffprobe are bundled
