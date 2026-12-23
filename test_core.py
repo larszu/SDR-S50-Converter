@@ -291,9 +291,9 @@ class ToolResolution(unittest.TestCase):
         core.sys._MEIPASS = "/Apps/X.app/Contents/Frameworks"
         try:
             dirs = [os.path.normpath(p) for p in core._bundle_dirs()]
-            self.assertIn("/Apps/X.app/Contents/Frameworks", dirs)
-            self.assertIn("/Apps/X.app/Contents/Resources", dirs)
-            self.assertIn("/Apps/X.app/Contents/MacOS", dirs)
+            for sibling in ("Frameworks", "Resources", "MacOS"):
+                expected = os.path.normpath(os.path.join("/Apps/X.app/Contents", sibling))
+                self.assertIn(expected, dirs)
         finally:
             if original is None:
                 del core.sys._MEIPASS
